@@ -19,7 +19,7 @@
         "@nuxt/ui": "^4.13.1",
         "@tiptap/core": "^3.35.1",
         "@tiptap/extension-text-align": "^3.35.1",
-        "@vite-pwa/nuxt": "^2.0.5",
+        "@vite-pwa/nuxt": "^1.1.1",
         "bun-types": "^1.4.5",
         "dompurify": "^3.5.1",
         "nuxt": "^4.7.1",
