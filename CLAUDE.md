@@ -117,6 +117,10 @@ server/                        # Nitro server routes (run on the SSR server)
 └── routes/
     └── mail/[mailAccountID]/folder/[folderPath]/[mailUID]/attachment/[filename].get.ts
                                # Authenticated same-origin attachment preview proxy
+
+scripts/
+├── api-client-generate.ts     # `bun run api-client:generate`: openapi-ts, then patch-api-client.ts
+└── patch-api-client.ts        # Prepends `// @ts-nocheck` to sdk.gen.ts and client/client.gen.ts
 ```
 
 ## Commands
@@ -134,7 +138,7 @@ server/                        # Nitro server routes (run on the SSR server)
 
 ## Key Conventions
 
-- **API Client**: Generated via `@hey-api/openapi-ts` from the Delivr API OpenAPI spec. **Do not hand-edit** `*.gen.ts` files. Regenerate with `bun run api-client:generate` (reads the spec from the running API at `http://localhost:14123/docs/v1/openapi`).
+- **API Client**: Generated via `@hey-api/openapi-ts` from the Delivr API OpenAPI spec. **Do not hand-edit** `*.gen.ts` files. Regenerate with `bun run api-client:generate` (reads the spec from the running API at `http://localhost:14123/docs/v1/openapi`). That script runs `openapi-ts`, then `scripts/patch-api-client.ts`, which prepends `// @ts-nocheck` to `sdk.gen.ts` and `client/client.gen.ts`: the generated Nuxt client's internals don't line up with Nuxt's `useFetch` types, so `nuxt typecheck` would fail although the runtime code and the SDK's exported signatures are fine. A bare `openapi-ts` run drops that marker.
 - **Binary endpoints / attachments** (`useMailAttachments`): the generated SDK returns parsed JSON, so it isn't used for binary bodies.
   - **Download** does a direct authenticated `fetch` to the API (bearer token from `useAppCookies`, base URL from `runtimeConfig.public.apiUrl`) → `Blob` → transient object URL revoked right after. Nothing is persisted client-side.
   - **Preview** opens a real, same-origin URL that mirrors the email's view route and ends in the filename: `/mail/{accountId}/folder/{folderPath}/{mailUID}/attachment/{filename}` (the `folderPath` segment is `encodeURIComponent(imapPath)`). It's served by the nitro route `server/routes/mail/[mailAccountID]/folder/[folderPath]/[mailUID]/attachment/[filename].get.ts`, which authenticates via the `dla_session_token` cookie, resolves the filename to the attachment id via the API's attachments list, proxies the bytes with a bearer token, and streams them back — so a browser tab (which can't send an `Authorization` header) shows a proper filename instead of a `blob:` UUID and still requires auth. (The API addresses attachments by index, so the filename→id lookup costs one extra list call.)
