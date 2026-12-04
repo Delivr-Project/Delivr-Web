@@ -1,9 +1,20 @@
 
+/**
+ * Callers that need the data at the same time (route guard, layout, page) share one request:
+ * `refreshIfNeeded()` joins a refresh that is already in flight. Only the newest `refresh()` writes
+ * the state, and `clear()` discards the result of one still in flight.
+ */
+
+/** Refreshes in flight, per store key, for each Nuxt app (one per request on the server). */
+const pendingRefreshesByApp = new WeakMap<object, Map<string, Promise<void>>>();
+
 export abstract class BasicAbstractStore<T> {
     
     protected readonly options: BasicAbstractStore.Options;
 
     protected readonly state: Ref<T | null>;
+
+    private readonly pendingRefreshes: Map<string, Promise<void>>;
 
     protected constructor(
         protected readonly storeKey: string,
@@ -17,6 +28,14 @@ export abstract class BasicAbstractStore<T> {
         };
 
         this.state = useState<T | null>(this.storeKey, () => null);
+
+        const nuxtApp = useNuxtApp();
+        let pendingRefreshes = pendingRefreshesByApp.get(nuxtApp);
+        if (!pendingRefreshes) {
+            pendingRefreshes = new Map();
+            pendingRefreshesByApp.set(nuxtApp, pendingRefreshes);
+        }
+        this.pendingRefreshes = pendingRefreshes;
 
     }
 
@@ -35,19 +54,38 @@ export abstract class BasicAbstractStore<T> {
     }
 
 
+    /** Always fetches. Callers of `refreshIfNeeded()` meanwhile wait for this request. */
     async refresh() {
-        const data = await this.fetchData();
-        this.useRaw().value = data;
-    }
+        const pending = this.pendingRefreshes;
+        let request: Promise<void> | undefined;
+        request = (async () => {
+            const data = await this.fetchData();
+            // A newer refresh() or a clear() since this one started owns the state now.
+            if (pending.get(this.storeKey) === request) {
+                this.useRaw().value = data;
+            }
+        })();
 
-    async refreshIfNeeded() {
-        const data = this.useRaw();
-        if (!this.isValid(data)) {
-            await this.refresh();
+        pending.set(this.storeKey, request);
+        try {
+            await request;
+        } finally {
+            if (pending.get(this.storeKey) === request) {
+                pending.delete(this.storeKey);
+            }
         }
     }
 
+    /** Fetches only if the state is empty, joining a refresh that is already in flight. */
+    async refreshIfNeeded() {
+        if (this.isValid(this.useRaw())) {
+            return;
+        }
+        await (this.pendingRefreshes.get(this.storeKey) ?? this.refresh());
+    }
+
     async clear() {
+        this.pendingRefreshes.delete(this.storeKey);
         this.useRaw().value = null;
     }
 
