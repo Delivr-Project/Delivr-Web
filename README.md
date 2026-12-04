@@ -76,12 +76,12 @@ If you already have an API running somewhere and just need the web client, grab 
 
 ```bash
 docker run -d -p 14128:14128 \
-  -e NUXT_PUBLIC_API_URL=https://api.example.com/v1 \
-  -e NUXT_PUBLIC_APP_URL=https://mail.example.com \
+  -e NUXT_PUBLIC_API_URL=https://delivr.example.com/api/v1 \
+  -e NUXT_PUBLIC_APP_URL=https://delivr.example.com \
   ghcr.io/delivr-project/delivr-web:latest
 ```
 
-Or with Compose: `DELIVR_API_URL=https://api.example.com/v1 docker compose up -d`. To update, run `docker compose pull && docker compose up -d`.
+Or with Compose: `DELIVR_API_URL=https://delivr.example.com/api/v1 docker compose up -d`. To update, run `docker compose pull && docker compose up -d`.
 
 Want to build it yourself instead? `docker build -f docker/Dockerfile -t delivr-web .` (or add `--build` to the Compose command).
 
@@ -89,12 +89,44 @@ You configure the image when you start it, so one build works for any setup:
 
 | Variable | What it does | Default |
 |----------|--------------|---------|
-| `NUXT_PUBLIC_API_URL` | Where the API lives, including `/v1` | `http://localhost:14123/v1` |
+| `NUXT_PUBLIC_API_URL` | Where the API lives, including `/v1`. In production: on this web client's domain, `https://<web domain>/api/v1` (see [Reverse proxy](#reverse-proxy)) | `http://localhost:14123/v1` |
 | `NUXT_PUBLIC_APP_URL` | The address of this web client | `http://localhost:14128` |
 | `NUXT_PUBLIC_IS_SIGNUP_ENABLED` | Set to `true` to show the sign-up link on the login page | `false` |
 | `PORT` | Port inside the container | `14128` |
 
-Keep in mind that the API URL is used by your *browser*, not by the container, so it has to be an address you can open yourself. On the API side, `DLA_APP_URL` must point to this web client, or the browser will block the requests (CORS).
+Keep in mind that the API URL is used by your *browser*, so it has to be an address you can open yourself (the container uses it too, for attachment previews). On the API side, keep `DLA_APP_URL` pointing to this web client: browsers that call the API on its own domain still need it (CORS).
+
+### Reverse proxy
+
+In production the API keeps its own domain (`api.delivr.example.com`, for API keys, scripts, other clients, the API docs and `/health`) and is served a second time on the web client's domain under `/api/v1/`. Point the web client at that: set `NUXT_PUBLIC_API_URL` (or `DELIVR_API_URL`) to `https://delivr.example.com/api/v1`. Your browser then calls the API on the page's own origin, so it skips the CORS preflight before each new API URL and the second connection to another host. In development nothing changes: the web client calls `http://localhost:14123/v1`.
+
+The reverse proxy forwards `/api/v1/…` on the web client's domain to the API's `/v1/…`:
+
+- **Forward only `/api/v1/`**, never all of `/api/`: Nuxt serves its own routes there (the icon endpoint `/api/_nuxt_icon`).
+- **Strip `/api`, but keep the path encoded.** Pass the rest on exactly as the browser sent it; decoding it turns an encoded `/` (`%2F`, e.g. in a folder path) into a path separator. nginx's obvious `proxy_pass http://127.0.0.1:14123/v1/;` does exactly that, so take the path from `$request_uri` there.
+- **Let the proxy compress** the HTML and the API's JSON (`encode` below); the web client's static files come precompressed.
+
+Caddy:
+
+```caddy
+api.delivr.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:14123
+}
+
+delivr.example.com {
+	encode zstd gzip
+
+	# The API a second time: /api/v1/… here is the API's /v1/….
+	handle /api/v1/* {
+		uri strip_prefix /api
+		reverse_proxy 127.0.0.1:14123
+	}
+	handle {
+		reverse_proxy 127.0.0.1:14128
+	}
+}
+```
 
 ## ⚙️ Configuration
 
@@ -102,7 +134,7 @@ Environment-based configuration (see [`example.env`](./example.env)):
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `DELIVR_API_URL` | Base URL of the Delivr API (v1) | `http://localhost:14123/v1` |
+| `DELIVR_API_URL` | Base URL of the Delivr API (v1); in production `https://<web domain>/api/v1` (see [Reverse proxy](#reverse-proxy)) | `http://localhost:14123/v1` |
 | `DELIVR_APP_URL` | Public URL of this web app | `http://localhost:14128` |
 | `DELIVR_ENABLE_SIGNUP` | Allow self-service registration | `false` |
 | `USE_DEV_PROXY` | Route API calls through a dev proxy | `false` |
