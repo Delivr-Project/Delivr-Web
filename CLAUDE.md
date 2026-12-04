@@ -158,7 +158,7 @@ scripts/
 - **Preferences** (`usePreferencesStore`): every per-user preference is loaded in one `GET /account/preferences` (pre-warmed by `auth.global.ts`), and each is saved through its own `PUT /account/preferences/<key>` — only the ones that changed. Writes **throw** instead of falling back to the defaults when the preferences couldn't be loaded (merging a remote-content rule into an empty policy would wipe the user's rules), and throw after rolling back a value whose write failed, so callers must catch and toast. `login.vue` clears it (and the mail-account stores) because a previous user's session may still be in memory. Unit-tested in `tests/preferencesStore.test.ts`.
 - **Styling**: Nuxt UI components with custom CSS in `app/assets/css/main.css`.
 - **PWA**: Configured via `@vite-pwa/nuxt` in `nuxt.config.ts`.
-- **Icons**: Use Lucide icons via the `i-lucide-*` format (e.g., `i-lucide-mail`).
+- **Icons**: Use Lucide icons via the `i-lucide-*` format (e.g., `i-lucide-mail`). Every page renders in the browser (`routeRules`), so no icon comes with the HTML: `icon.clientBundle.scan` in `nuxt.config.ts` bundles every icon named in `app/**/*.{vue,ts}`, and Nuxt UI adds the ones its own components use (menu, close, chevrons). Write icon names out in full so the scan finds them; a name built at runtime (`` `i-lucide-${name}` ``) still works but loads from the app's own `/api/_nuxt_icon` endpoint. `icon.fallbackToApi: false` keeps `api.iconify.design` out entirely. Don't set `icon.provider: 'none'`: it turns that endpoint off, and any icon outside the bundle renders blank.
 
 ## Architecture Notes
 
