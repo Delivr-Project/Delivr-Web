@@ -82,20 +82,16 @@ async function onSubmit(payload: FormSubmitEvent<Schema>) {
         });
 
         sessionToken.value = result.data.token;
-        // The cookie is written when Vue flushes its watchers, and the stores
-        // read it back before each request, so let that happen first.
-        await nextTick();
 
         // Another user may have been logged in on this tab (logout, an expired
-        // token and account deletion all end up here without a reload), so load
-        // this user's data afresh, in parallel. The route guard then finds it
-        // loaded after the redirect instead of fetching it again.
-        useSelectedMailAccountStore().set(null);
+        // token and account deletion all end up here without a reload), so drop
+        // what their session loaded and let the stores fetch this user's data.
         await Promise.all([
-            useUserInfoStore().refresh(),
-            usePreferencesStore().refresh(),
-            useMailAccountsStore().refresh(),
+            usePreferencesStore().clear(),
+            useMailAccountsStore().clear(),
         ]);
+        useSelectedMailAccountStore().set(null);
+        await useUserInfoStore().refresh();
 
         toast.add({
             title: "Login Successful",
