@@ -603,6 +603,9 @@ export type GetAccountPreferencesResponses = {
             'split-view-hover-actions': {
                 enabled?: boolean;
             };
+            'empty-folder-button': {
+                folders?: Array<'inbox' | 'drafts' | 'sent' | 'spam' | 'trash' | 'archive' | 'other'>;
+            };
             onboarding: {
                 completed?: boolean;
             };
@@ -916,6 +919,65 @@ export type PutAccountPreferencesSplitViewHoverActionsResponses = {
 };
 
 export type PutAccountPreferencesSplitViewHoverActionsResponse = PutAccountPreferencesSplitViewHoverActionsResponses[keyof PutAccountPreferencesSplitViewHoverActionsResponses];
+
+export type GetAccountPreferencesEmptyFolderButtonData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/account/preferences/empty-folder-button';
+};
+
+export type GetAccountPreferencesEmptyFolderButtonResponses = {
+    /**
+     * Empty-folder button preference retrieved successfully
+     */
+    200: {
+        success: true;
+        code: 200;
+        message: 'Empty-folder button preference retrieved successfully';
+        data: {
+            folders?: Array<'inbox' | 'drafts' | 'sent' | 'spam' | 'trash' | 'archive' | 'other'>;
+        };
+    };
+};
+
+export type GetAccountPreferencesEmptyFolderButtonResponse = GetAccountPreferencesEmptyFolderButtonResponses[keyof GetAccountPreferencesEmptyFolderButtonResponses];
+
+export type PutAccountPreferencesEmptyFolderButtonData = {
+    body: {
+        folders?: Array<'inbox' | 'drafts' | 'sent' | 'spam' | 'trash' | 'archive' | 'other'>;
+    };
+    path?: never;
+    query?: never;
+    url: '/account/preferences/empty-folder-button';
+};
+
+export type PutAccountPreferencesEmptyFolderButtonErrors = {
+    /**
+     * Bad Request: Syntax or validation error in request
+     */
+    400: {
+        success: false;
+        code: 400;
+        message: 'Bad Request: Syntax or validation error in request';
+    };
+};
+
+export type PutAccountPreferencesEmptyFolderButtonError = PutAccountPreferencesEmptyFolderButtonErrors[keyof PutAccountPreferencesEmptyFolderButtonErrors];
+
+export type PutAccountPreferencesEmptyFolderButtonResponses = {
+    /**
+     * Empty-folder button preference updated successfully
+     */
+    200: {
+        success: true;
+        code: 200;
+        message: 'Empty-folder button preference updated successfully';
+        data: null;
+    };
+};
+
+export type PutAccountPreferencesEmptyFolderButtonResponse = PutAccountPreferencesEmptyFolderButtonResponses[keyof PutAccountPreferencesEmptyFolderButtonResponses];
 
 export type GetAccountPreferencesOnboardingData = {
     body?: never;

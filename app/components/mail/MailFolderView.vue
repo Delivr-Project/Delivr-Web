@@ -10,6 +10,7 @@ import MailToolbar from '~/components/mail/MailToolbar.vue';
 import { useEffectiveMailViewMode, type MailViewMode } from '~/composables/useMailViewMode';
 import { breakpointsTailwind, useBreakpoints, useEventListener } from '@vueuse/core';
 import { MailSelectionUtils } from '~/utils/mail/mailSelection';
+import { usePreferencesStore } from '~/composables/stores/usePreferencesStore';
 
 const props = defineProps<{
     /** Raw folder route param (possibly slash-joined encoded segments). */
@@ -485,6 +486,15 @@ function blockedByEmptying(): boolean {
     return true;
 }
 
+// Which folder kinds show the button is a user preference (default: Spam and Trash).
+const preferencesStore = usePreferencesStore();
+const showEmptyFolder = computed(() => {
+    const kind = isTrashFolder.value
+        ? 'trash'
+        : MailboxDisplayUtils.folderKind(systemFolderPath.value, currentMailbox.value, specialUseMapping.value);
+    return preferencesStore.emptyFolderButtonFolders.value.includes(kind);
+});
+
 const canEmptyFolder = computed(() =>
     mailList.value.length > 0
     && !mails.loading.value
@@ -499,7 +509,7 @@ const emptyFolderWarningText = computed(() => isTrashFolder.value
 );
 
 function requestEmptyFolder() {
-    if (canEmptyFolder.value) confirmEmptyFolderOpen.value = true;
+    if (showEmptyFolder.value && canEmptyFolder.value) confirmEmptyFolderOpen.value = true;
 }
 
 // After a successful empty, whichever view is showing the folder reloads it.
@@ -1094,6 +1104,7 @@ const contextMenuItems = computed<ContextMenuItem[][]>(() => {
                     @forward="detailRef?.forward()"
                     @print="detailRef?.print()"
                     @toggle-view="toggleViewMode"
+                    :show-empty-folder="showEmptyFolder"
                     :can-empty-folder="canEmptyFolder"
                     :empties-permanently="isTrashFolder"
                     :is-emptying-folder="isEmptyingFolder"

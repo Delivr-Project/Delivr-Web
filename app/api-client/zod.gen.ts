@@ -233,6 +233,17 @@ export const zGetAccountPreferencesResponse = z.object({
         'split-view-hover-actions': z.object({
             enabled: z.boolean().optional().default(false)
         }),
+        'empty-folder-button': z.object({
+            folders: z.array(z.enum([
+                'inbox',
+                'drafts',
+                'sent',
+                'spam',
+                'trash',
+                'archive',
+                'other'
+            ])).optional().default(['spam', 'trash'])
+        }),
         onboarding: z.object({
             completed: z.boolean().optional().default(false)
         })
@@ -368,6 +379,48 @@ export const zPutAccountPreferencesSplitViewHoverActionsResponse = z.object({
     success: z.literal(true),
     code: z.literal(200),
     message: z.literal('Split-view hover actions preference updated successfully'),
+    data: z.null()
+});
+
+/**
+ * Empty-folder button preference retrieved successfully
+ */
+export const zGetAccountPreferencesEmptyFolderButtonResponse = z.object({
+    success: z.literal(true),
+    code: z.literal(200),
+    message: z.literal('Empty-folder button preference retrieved successfully'),
+    data: z.object({
+        folders: z.array(z.enum([
+            'inbox',
+            'drafts',
+            'sent',
+            'spam',
+            'trash',
+            'archive',
+            'other'
+        ])).optional().default(['spam', 'trash'])
+    })
+});
+
+export const zPutAccountPreferencesEmptyFolderButtonBody = z.object({
+    folders: z.array(z.enum([
+        'inbox',
+        'drafts',
+        'sent',
+        'spam',
+        'trash',
+        'archive',
+        'other'
+    ])).optional().default(['spam', 'trash'])
+});
+
+/**
+ * Empty-folder button preference updated successfully
+ */
+export const zPutAccountPreferencesEmptyFolderButtonResponse = z.object({
+    success: z.literal(true),
+    code: z.literal(200),
+    message: z.literal('Empty-folder button preference updated successfully'),
     data: z.null()
 });
 

@@ -290,9 +290,45 @@ export class MailboxDisplayUtils {
         return item;
     }
 
+    /**
+     * Which kind of folder a path is, for per-kind settings such as the
+     * "Empty Folder" button. The account's special-use mapping wins, then the
+     * mailbox's own flag, then common names. Anything else is `other`.
+     */
+    public static folderKind(
+        path: string,
+        mailbox: Mailbox | undefined,
+        mapping: MailboxDisplayUtils.SpecialUseMapping | null | undefined,
+    ): MailboxDisplayUtils.FolderKind {
+        const special = MailboxDisplayUtils.SPECIAL_FOLDER_KINDS;
+        // Exact match first, since "Trash" and "trash" can both exist.
+        const mapped = special.find(kind => mapping?.[kind]?.path === path)
+            ?? special.find(kind => mapping?.[kind]?.path.toLowerCase() === path.toLowerCase());
+        if (mapped) return mapped;
+
+        const flag = mailbox?.specialUse?.replace(/^\\/, '').toLowerCase();
+        const flagged = flag === 'junk' ? 'spam' : special.find(kind => kind === flag);
+        if (flagged) return flagged;
+
+        const lower = path.toLowerCase();
+        if (lower === 'inbox') return 'inbox';
+        // Names only count for kinds the account hasn't mapped elsewhere.
+        if (!mapping?.trash && ['trash', 'deleted', 'deleted messages', 'deleted items'].includes(lower)) return 'trash';
+        if (!mapping?.spam && ['spam', 'junk'].includes(lower)) return 'spam';
+        return 'other';
+    }
+
 }
 
 export namespace MailboxDisplayUtils {
+
+    export const SPECIAL_FOLDER_KINDS = ['inbox', 'drafts', 'sent', 'spam', 'trash', 'archive'] as const;
+
+    /** A special-use folder kind, or `other` for ordinary folders. */
+    export type FolderKind = typeof SPECIAL_FOLDER_KINDS[number] | 'other';
+
+    /** The account's resolved special-use folders, as the API returns them. */
+    export type SpecialUseMapping = Partial<Record<typeof SPECIAL_FOLDER_KINDS[number], { path: string }>>;
 
     export interface Crumb {
         label: string;

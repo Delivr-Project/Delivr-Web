@@ -55,11 +55,12 @@ app/
 │       │                       #   Shift/Ctrl-click and keyboard selection
 │       ├── MailListItem.vue
 │       ├── MailList.vue
-│       └── MailToolbar.vue     # Shared toolbar (bulk/read/delete/refresh, "Empty Folder" + reading-pane actions)
+│       └── MailToolbar.vue     # Shared toolbar (bulk/read/delete/refresh, "Empty Folder" + reading-pane actions;
+│                               #   "Empty Folder" only in the folder kinds picked in Mail Preferences)
 ├── composables/
 │   ├── stores/               # State stores
 │   │   ├── useMailAccountsStore.ts
-│   │   ├── usePreferencesStore.ts  # All per-user preferences (remote content, mark-as-read, folders, onboarding)
+│   │   ├── usePreferencesStore.ts  # All per-user preferences (remote content, mark-as-read, folders, Empty Folder button, onboarding)
 │   │   ├── useSelectedMailAccountStore.ts
 │   │   └── useUserStore.ts
 │   ├── useAPI.ts
@@ -101,7 +102,7 @@ app/
 │   │   ├── mailIdentity.ts   # `MailIdentityUtils`: sender list, duplicates, min-one rule
 │   │   ├── mailCompose.ts    # `MailComposeUtils`: reply/forward builders, HTML ⇄ text conversions
 │   │   └── mailSelection.ts  # `MailSelectionUtils`: list selection rules (range, toggle, cursor move)
-│   ├── mailboxDisplay.ts
+│   ├── mailboxDisplay.ts     # Sidebar tree, path ⇄ URL, `folderKind` (special-use kind or `other`)
 │   ├── routeMatcher.ts
 │   └── types.ts
 └── api-client/               # Generated API client (do not hand-edit)

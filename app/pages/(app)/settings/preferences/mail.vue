@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { usePreferencesStore } from '~/composables/stores/usePreferencesStore';
+import type { MailboxDisplayUtils } from '~/utils/mailboxDisplay';
 
 useSeoMeta({
 	title: 'Mail Preferences | Delivr',
@@ -18,6 +19,24 @@ const state = reactive({
 	autoMarkSeen: preferencesStore.autoMarkSeen.value,
 	nestUnderInbox: preferencesStore.nestUnderInbox.value,
 	folderDragDrop: preferencesStore.folderDragDrop.value,
+	emptyFolderButtonFolders: [...preferencesStore.emptyFolderButtonFolders.value],
+});
+
+const emptyFolderButtonOptions: { label: string; value: MailboxDisplayUtils.FolderKind }[] = [
+	{ label: 'Inbox', value: 'inbox' },
+	{ label: 'Drafts', value: 'drafts' },
+	{ label: 'Sent', value: 'sent' },
+	{ label: 'Archive', value: 'archive' },
+	{ label: 'Spam', value: 'spam' },
+	{ label: 'Trash', value: 'trash' },
+	{ label: 'Other folders', value: 'other' },
+];
+
+// Order doesn't matter, so compare as sets.
+const emptyFolderButtonChanged = computed(() => {
+	const saved = preferencesStore.emptyFolderButtonFolders.value;
+	return state.emptyFolderButtonFolders.length !== saved.length
+		|| state.emptyFolderButtonFolders.some(kind => !saved.includes(kind));
 });
 
 const saving = ref(false)
@@ -27,12 +46,19 @@ const isDirty = computed(() =>
 	state.autoMarkSeen !== preferencesStore.autoMarkSeen.value
 	|| state.nestUnderInbox !== preferencesStore.nestUnderInbox.value
 	|| state.folderDragDrop !== preferencesStore.folderDragDrop.value
+	|| emptyFolderButtonChanged.value
 )
 
 async function onSubmit(_event: FormSubmitEvent<typeof state>) {
 	saving.value = true
 	try {
-		await preferencesStore.update({ ...state })
+		await preferencesStore.update({
+			autoMarkSeen: state.autoMarkSeen,
+			nestUnderInbox: state.nestUnderInbox,
+			folderDragDrop: state.folderDragDrop,
+			// A new array would always count as changed, so only send it when it did.
+			emptyFolderButtonFolders: emptyFolderButtonChanged.value ? [...state.emptyFolderButtonFolders] : undefined,
+		})
 		toast.add({
 			title: 'Preferences saved',
 			description: 'Your mail preferences have been updated.',
@@ -142,6 +168,24 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
 								}'
 							>
 								<UCheckbox v-model="state.folderDragDrop" />
+							</UFormField>
+
+							<USeparator class="my-6" />
+
+							<UFormField
+								name="emptyFolderButtonFolders"
+								label="Empty Folder button"
+								description="Folders that show the Empty Folder button in the toolbar."
+								class="flex max-sm:flex-col justify-between items-start gap-4"
+								:ui='{
+									root: "w-full sm:w-auto",
+									container: "w-full sm:w-auto",
+								}'
+							>
+								<UCheckboxGroup
+									v-model="state.emptyFolderButtonFolders"
+									:items="emptyFolderButtonOptions"
+								/>
 							</UFormField>
 						</div>
 					</div>
