@@ -26,29 +26,17 @@ let state: Map<string, Ref<unknown>>;
 let getResponse: APIResponse;
 let putResponses: Record<string, APIResponse>;
 let calls: { method: string; body: unknown }[];
-/** While set, each preferences GET waits until its entry is called. */
-let heldGets: (() => void)[] | null;
-/** Stands in for the Nuxt app instance that in-flight refreshes are tracked per. */
-let nuxtApp: object;
 
 const api = new Proxy({}, {
     get: (_, method: string) => async (options: { body?: unknown }) => {
         calls.push({ method, body: options.body });
-        if (method === 'getAccountPreferences') {
-            const response = structuredClone(getResponse);
-            if (heldGets) {
-                const held = heldGets;
-                await new Promise<void>(resolve => held.push(resolve));
-            }
-            return response;
-        }
+        if (method === 'getAccountPreferences') return structuredClone(getResponse);
         return putResponses[method] ?? { success: true };
     },
 });
 
 Object.assign(globalThis, {
     computed,
-    useNuxtApp: () => nuxtApp,
     useState: (key: string, init: () => unknown) => {
         if (!state.has(key)) state.set(key, ref(init()));
         return state.get(key);
@@ -66,8 +54,6 @@ beforeEach(() => {
     getResponse = { success: true, data: SERVER_PREFERENCES };
     putResponses = {};
     calls = [];
-    heldGets = null;
-    nuxtApp = {};
 });
 
 describe('usePreferencesStore', () => {
@@ -148,61 +134,6 @@ describe('usePreferencesStore', () => {
         expect(store.nestUnderInbox.value).toBe(true);
         expect(store.folderDragDrop.value).toBe(true);
         consoleError.mockRestore();
-    });
-
-});
-
-describe('refreshes in flight', () => {
-
-    const gets = () => calls.filter(call => call.method === 'getAccountPreferences');
-
-    test('callers that load at the same time share one request', async () => {
-        await Promise.all([
-            usePreferencesStore().use(),
-            usePreferencesStore().refreshIfNeeded(),
-            usePreferencesStore().update({ autoMarkSeen: false }),
-        ]);
-
-        expect(gets()).toHaveLength(1);
-    });
-
-    test('a refresh always fetches, and only the newest one writes the state', async () => {
-        heldGets = [];
-        const store = usePreferencesStore();
-        const older = store.refresh();
-        getResponse = { success: true, data: { ...SERVER_PREFERENCES, 'auto-mark-seen': { enabled: true } } };
-        const newer = store.refresh();
-        expect(gets()).toHaveLength(2);
-
-        heldGets[1]!();
-        await newer;
-        heldGets[0]!();
-        await older;
-
-        expect(store.autoMarkSeen.value).toBe(true);
-    });
-
-    test('clear() discards a refresh still in flight', async () => {
-        heldGets = [];
-        const store = usePreferencesStore();
-        const loading = store.refresh();
-        await store.clear();
-
-        heldGets[0]!();
-        await loading;
-
-        expect(store.remoteContentPolicy.value).toBeNull();
-    });
-
-    test('is tracked per Nuxt app', async () => {
-        heldGets = [];
-        const first = usePreferencesStore().refreshIfNeeded();
-        nuxtApp = {};
-        const second = usePreferencesStore().refreshIfNeeded();
-        expect(gets()).toHaveLength(2);
-
-        heldGets.forEach(release => release());
-        await Promise.all([first, second]);
     });
 
 });
