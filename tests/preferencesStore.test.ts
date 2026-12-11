@@ -19,6 +19,7 @@ const SERVER_PREFERENCES = {
     'auto-mark-seen': { enabled: false },
     'folder-nesting': { nestUnderInbox: true },
     'folder-dnd': { enabled: false },
+    'empty-folder-button': { folders: ['spam', 'trash'] },
     onboarding: { completed: true },
 };
 
@@ -65,6 +66,7 @@ describe('usePreferencesStore', () => {
         expect(calls.map(call => call.method)).toEqual(['getAccountPreferences']);
         expect(store.autoMarkSeen.value).toBe(false);
         expect(store.onboardingCompleted.value).toBe(true);
+        expect(store.emptyFolderButtonFolders.value).toEqual(['spam', 'trash']);
         expect(store.resolveRemoteContent('A@x.com')).toBe('allow');
         expect(store.resolveRemoteContent('b@y.com')).toBe('block');
     });
@@ -75,6 +77,23 @@ describe('usePreferencesStore', () => {
 
         expect(puts()).toEqual([{ method: 'putAccountPreferencesFolderNesting', body: { nestUnderInbox: false } }]);
         expect(store.nestUnderInbox.value).toBe(false);
+    });
+
+    test('saves the Empty Folder button folders through their own route', async () => {
+        const store = usePreferencesStore();
+        await store.update({ emptyFolderButtonFolders: ['inbox', 'other'] });
+
+        expect(puts()).toEqual([{ method: 'putAccountPreferencesEmptyFolderButton', body: { folders: ['inbox', 'other'] } }]);
+        expect(store.emptyFolderButtonFolders.value).toEqual(['inbox', 'other']);
+    });
+
+    test('falls back to Spam and Trash when the API has no Empty Folder button preference', async () => {
+        const { 'empty-folder-button': _, ...older } = SERVER_PREFERENCES;
+        getResponse = { success: true, data: older };
+        const store = usePreferencesStore();
+        await store.use();
+
+        expect(store.emptyFolderButtonFolders.value).toEqual(['spam', 'trash']);
     });
 
     test('ignores keys that are set to undefined', async () => {

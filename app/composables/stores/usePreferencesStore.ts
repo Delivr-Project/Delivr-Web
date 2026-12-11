@@ -1,4 +1,5 @@
 import { ModifiableAbstractStore } from "~/utils/abstractStore";
+import type { MailboxDisplayUtils } from "~/utils/mailboxDisplay";
 
 export type RemoteContentDecision = "allow" | "block";
 
@@ -26,6 +27,8 @@ export interface PreferencesData {
     nestUnderInbox: boolean;
     /** Whether folders can be reorganised by drag-and-drop in the sidebar. */
     folderDragDrop: boolean;
+    /** Folder kinds that show the "Empty Folder" button. */
+    emptyFolderButtonFolders: MailboxDisplayUtils.FolderKind[];
     /** Whether the user has completed the one-time, platform-wide welcome onboarding. */
     onboardingCompleted: boolean;
 }
@@ -39,6 +42,7 @@ const DEFAULTS: PreferencesData = {
     autoMarkSeen: true,
     nestUnderInbox: true,
     folderDragDrop: false,
+    emptyFolderButtonFolders: ["spam", "trash"],
     onboardingCompleted: false,
 };
 
@@ -64,6 +68,10 @@ const WRITERS: { [K in keyof PreferencesData]: { label: string; write: (value: P
     folderDragDrop: {
         label: "folder drag-and-drop",
         write: async (enabled) => await useAPI((api) => api.putAccountPreferencesFolderDnd({ body: { enabled } })),
+    },
+    emptyFolderButtonFolders: {
+        label: "Empty Folder button",
+        write: async (folders) => await useAPI((api) => api.putAccountPreferencesEmptyFolderButton({ body: { folders } })),
     },
     onboardingCompleted: {
         label: "onboarding",
@@ -97,6 +105,7 @@ class PreferencesStore extends ModifiableAbstractStore<PreferencesData, Partial<
     private _autoMarkSeen?: ComputedRef<boolean>;
     private _nestUnderInbox?: ComputedRef<boolean>;
     private _folderDragDrop?: ComputedRef<boolean>;
+    private _emptyFolderButtonFolders?: ComputedRef<MailboxDisplayUtils.FolderKind[]>;
     private _onboardingCompleted?: ComputedRef<boolean>;
     private _remoteContentPolicy?: ComputedRef<RemoteContentPolicyData | null>;
 
@@ -126,6 +135,7 @@ class PreferencesStore extends ModifiableAbstractStore<PreferencesData, Partial<
                 autoMarkSeen: data["auto-mark-seen"].enabled ?? DEFAULTS.autoMarkSeen,
                 nestUnderInbox: data["folder-nesting"].nestUnderInbox ?? DEFAULTS.nestUnderInbox,
                 folderDragDrop: data["folder-dnd"].enabled ?? DEFAULTS.folderDragDrop,
+                emptyFolderButtonFolders: data["empty-folder-button"]?.folders ?? DEFAULTS.emptyFolderButtonFolders,
                 onboardingCompleted: data.onboarding.completed ?? DEFAULTS.onboardingCompleted,
             } satisfies PreferencesData;
 
@@ -150,6 +160,10 @@ class PreferencesStore extends ModifiableAbstractStore<PreferencesData, Partial<
 
     public get folderDragDrop(): ComputedRef<boolean> {
         return this._folderDragDrop ??= computed(() => this.useRaw().value?.folderDragDrop ?? DEFAULTS.folderDragDrop);
+    }
+
+    public get emptyFolderButtonFolders(): ComputedRef<MailboxDisplayUtils.FolderKind[]> {
+        return this._emptyFolderButtonFolders ??= computed(() => this.useRaw().value?.emptyFolderButtonFolders ?? DEFAULTS.emptyFolderButtonFolders);
     }
 
     public get onboardingCompleted(): ComputedRef<boolean> {

@@ -21,6 +21,8 @@ withDefaults(defineProps<{
     isApplyingFlags: boolean;
     isDeleting: boolean;
     isRefreshing: boolean;
+    /** The user enabled the "Empty Folder" button for this kind of folder. */
+    showEmptyFolder?: boolean;
     canEmptyFolder?: boolean;
     isEmptyingFolder?: boolean;
     /** True in Trash, where emptying deletes for good. */
@@ -139,7 +141,7 @@ defineEmits<{
 
         <!-- Deletes the whole folder, not just this page -->
         <UTooltip
-            v-if="!backLink"
+            v-if="!backLink && showEmptyFolder"
             :text="emptiesPermanently ? 'Permanently delete every email in this folder' : 'Move every email in this folder to Trash'"
         >
             <UButton
