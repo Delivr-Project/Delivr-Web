@@ -117,6 +117,10 @@ server/                        # Nitro server routes (run on the SSR server)
 └── routes/
     └── mail/[mailAccountID]/folder/[folderPath]/[mailUID]/attachment/[filename].get.ts
                                # Authenticated same-origin attachment preview proxy
+
+scripts/
+├── api-client-generate.ts     # `bun run api-client:generate`: openapi-ts, then patch-api-client.ts
+└── patch-api-client.ts        # Prepends `// @ts-nocheck` to sdk.gen.ts and client/client.gen.ts
 ```
 
 ## Commands
@@ -134,7 +138,8 @@ server/                        # Nitro server routes (run on the SSR server)
 
 ## Key Conventions
 
-- **API Client**: Generated via `@hey-api/openapi-ts` from the Delivr API OpenAPI spec. **Do not hand-edit** `*.gen.ts` files. Regenerate with `bun run api-client:generate` (reads the spec from the running API at `http://localhost:14123/docs/v1/openapi`).
+- **API Client**: Generated via `@hey-api/openapi-ts` from the Delivr API OpenAPI spec. **Do not hand-edit** `*.gen.ts` files. Regenerate with `bun run api-client:generate` (reads the spec from the running API at `http://localhost:14123/docs/v1/openapi`). That script runs `openapi-ts`, then `scripts/patch-api-client.ts`, which prepends `// @ts-nocheck` to `sdk.gen.ts` and `client/client.gen.ts`: the generated Nuxt client's internals don't line up with Nuxt's `useFetch` types, so `nuxt typecheck` would fail although the runtime code and the SDK's exported signatures are fine. A bare `openapi-ts` run drops that marker.
+- **API URL** (`runtimeConfig.public.apiUrl`, from `DELIVR_API_URL` / `NUXT_PUBLIC_API_URL`): `http://localhost:14123/v1` in dev. In production the API keeps its own domain and the reverse proxy serves it a second time on the web client's domain, so the URL is `https://<web domain>/api/v1`: same-origin calls need no CORS preflight per new URL and no second connection. The proxy forwards only `/api/v1/…` to the API's `/v1/…` (strips `/api`, keeps the path encoded), never all of `/api/`, because Nuxt serves its own routes there (`/api/_nuxt_icon`). So don't put Nuxt server routes under `/api/v1/`. See "Reverse proxy" in the README.
 - **Binary endpoints / attachments** (`useMailAttachments`): the generated SDK returns parsed JSON, so it isn't used for binary bodies.
   - **Download** does a direct authenticated `fetch` to the API (bearer token from `useAppCookies`, base URL from `runtimeConfig.public.apiUrl`) → `Blob` → transient object URL revoked right after. Nothing is persisted client-side.
   - **Preview** opens a real, same-origin URL that mirrors the email's view route and ends in the filename: `/mail/{accountId}/folder/{folderPath}/{mailUID}/attachment/{filename}` (the `folderPath` segment is `encodeURIComponent(imapPath)`). It's served by the nitro route `server/routes/mail/[mailAccountID]/folder/[folderPath]/[mailUID]/attachment/[filename].get.ts`, which authenticates via the `dla_session_token` cookie, resolves the filename to the attachment id via the API's attachments list, proxies the bytes with a bearer token, and streams them back — so a browser tab (which can't send an `Authorization` header) shows a proper filename instead of a `blob:` UUID and still requires auth. (The API addresses attachments by index, so the filename→id lookup costs one extra list call.)
@@ -153,8 +158,8 @@ server/                        # Nitro server routes (run on the SSR server)
 - **State Management**: Simple composable stores (not Pinia) in `app/composables/stores/`. The `abstractStore.ts` utility provides a base class pattern.
 - **Preferences** (`usePreferencesStore`): every per-user preference is loaded in one `GET /account/preferences` (pre-warmed by `auth.global.ts`), and each is saved through its own `PUT /account/preferences/<key>` — only the ones that changed. Writes **throw** instead of falling back to the defaults when the preferences couldn't be loaded (merging a remote-content rule into an empty policy would wipe the user's rules), and throw after rolling back a value whose write failed, so callers must catch and toast. `login.vue` clears it (and the mail-account stores) because a previous user's session may still be in memory. Unit-tested in `tests/preferencesStore.test.ts`.
 - **Styling**: Nuxt UI components with custom CSS in `app/assets/css/main.css`.
-- **PWA**: Configured via `@vite-pwa/nuxt` in `nuxt.config.ts`.
-- **Icons**: Use Lucide icons via the `i-lucide-*` format (e.g., `i-lucide-mail`).
+- **PWA**: Configured via `@vite-pwa/nuxt` in `nuxt.config.ts`. It stays on 1.x for now: 2.x imports `findPackageJSON` from `node:module`, which Bun 1.4.3 doesn't provide (so it fails wherever Nuxt runs under Bun), and it changes the service worker to precache the whole app (~2.4 MB) on the first visit. Retry with each Bun or `@vite-pwa/nuxt` release.
+- **Icons**: Use Lucide icons via the `i-lucide-*` format (e.g., `i-lucide-mail`). Every page renders in the browser (`routeRules`), so no icon comes with the HTML: `icon.clientBundle.scan` in `nuxt.config.ts` bundles every icon named in `app/**/*.{vue,ts}`, and Nuxt UI adds the ones its own components use (menu, close, chevrons). Write icon names out in full so the scan finds them; a name built at runtime (`` `i-lucide-${name}` ``) still works but loads from the app's own `/api/_nuxt_icon` endpoint. `icon.fallbackToApi: false` keeps `api.iconify.design` out entirely. Don't set `icon.provider: 'none'`: it turns that endpoint off, and any icon outside the bundle renders blank.
 
 ## Architecture Notes
 
