@@ -20,6 +20,7 @@ const state = reactive({
 	nestUnderInbox: preferencesStore.nestUnderInbox.value,
 	folderDragDrop: preferencesStore.folderDragDrop.value,
 	emptyFolderButtonFolders: [...preferencesStore.emptyFolderButtonFolders.value],
+	searchCurrentFolder: preferencesStore.searchCurrentFolder.value,
 });
 
 const emptyFolderButtonOptions: { label: string; value: MailboxDisplayUtils.FolderKind }[] = [
@@ -47,6 +48,7 @@ const isDirty = computed(() =>
 	|| state.nestUnderInbox !== preferencesStore.nestUnderInbox.value
 	|| state.folderDragDrop !== preferencesStore.folderDragDrop.value
 	|| emptyFolderButtonChanged.value
+	|| state.searchCurrentFolder !== preferencesStore.searchCurrentFolder.value
 )
 
 async function onSubmit(_event: FormSubmitEvent<typeof state>) {
@@ -58,6 +60,7 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
 			folderDragDrop: state.folderDragDrop,
 			// A new array would always count as changed, so only send it when it did.
 			emptyFolderButtonFolders: emptyFolderButtonChanged.value ? [...state.emptyFolderButtonFolders] : undefined,
+			searchCurrentFolder: state.searchCurrentFolder,
 		})
 		toast.add({
 			title: 'Preferences saved',
@@ -186,6 +189,36 @@ async function onSubmit(_event: FormSubmitEvent<typeof state>) {
 									v-model="state.emptyFolderButtonFolders"
 									:items="emptyFolderButtonOptions"
 								/>
+							</UFormField>
+						</div>
+					</div>
+
+					<!-- Search Card -->
+					<div class="rounded-xl border border-slate-800 bg-slate-900/60 backdrop-blur-sm overflow-hidden">
+						<div class="px-6 py-4 border-b border-slate-800">
+							<div class="flex items-center gap-3">
+								<div class="w-10 h-10 rounded-lg bg-sky-500/10 flex items-center justify-center">
+									<UIcon name="i-lucide-search" class="w-5 h-5 text-sky-400" />
+								</div>
+								<div>
+									<h3 class="font-medium text-white">Search</h3>
+									<p class="text-sm text-slate-400">Where the mail search looks</p>
+								</div>
+							</div>
+						</div>
+
+						<div class="p-6">
+							<UFormField
+								name="searchCurrentFolder"
+								label="Search the current folder by default"
+								description="Start the search in the folder you have open. Remove the in: filter to search all folders. When off, every search starts in all folders."
+								class="flex max-sm:flex-col justify-between items-start gap-4"
+								:ui='{
+									root: "w-full sm:w-auto",
+									container: "w-full sm:w-auto",
+								}'
+							>
+								<UCheckbox v-model="state.searchCurrentFolder" />
 							</UFormField>
 						</div>
 					</div>

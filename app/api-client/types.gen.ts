@@ -311,7 +311,6 @@ export type PutAccountData = {
         username?: string;
         display_name?: string;
         email?: string;
-    } & {
         /**
          * Current password — required to confirm account changes
          */
@@ -537,6 +536,14 @@ export type GetAccountApikeysByApiKeyIdData = {
 
 export type GetAccountApikeysByApiKeyIdErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * API key not found
      */
     404: {
@@ -584,30 +591,33 @@ export type GetAccountPreferencesResponses = {
         message: 'Preferences retrieved successfully';
         data: {
             'remote-content-policy': {
-                addresses?: {
+                addresses: {
                     [key: string]: 'allow' | 'block';
                 };
-                domains?: {
+                domains: {
                     [key: string]: 'allow' | 'block';
                 };
             };
             'auto-mark-seen': {
-                enabled?: boolean;
+                enabled: boolean;
             };
             'folder-nesting': {
-                nestUnderInbox?: boolean;
+                nestUnderInbox: boolean;
             };
             'folder-dnd': {
-                enabled?: boolean;
+                enabled: boolean;
             };
             'split-view-hover-actions': {
-                enabled?: boolean;
+                enabled: boolean;
             };
             'empty-folder-button': {
-                folders?: Array<'inbox' | 'drafts' | 'sent' | 'spam' | 'trash' | 'archive' | 'other'>;
+                folders: Array<'inbox' | 'drafts' | 'sent' | 'spam' | 'trash' | 'archive' | 'other'>;
+            };
+            'search-scope': {
+                defaultToCurrentFolder: boolean;
             };
             onboarding: {
-                completed?: boolean;
+                completed: boolean;
             };
         };
     };
@@ -631,10 +641,10 @@ export type GetAccountPreferencesRemoteContentPolicyResponses = {
         code: 200;
         message: 'Remote content policy retrieved successfully';
         data: {
-            addresses?: {
+            addresses: {
                 [key: string]: 'allow' | 'block';
             };
-            domains?: {
+            domains: {
                 [key: string]: 'allow' | 'block';
             };
         };
@@ -644,7 +654,7 @@ export type GetAccountPreferencesRemoteContentPolicyResponses = {
 export type GetAccountPreferencesRemoteContentPolicyResponse = GetAccountPreferencesRemoteContentPolicyResponses[keyof GetAccountPreferencesRemoteContentPolicyResponses];
 
 export type PutAccountPreferencesRemoteContentPolicyData = {
-    body: {
+    body?: {
         addresses?: {
             [key: string]: 'allow' | 'block';
         };
@@ -700,7 +710,7 @@ export type GetAccountPreferencesAutoMarkSeenResponses = {
         code: 200;
         message: 'Auto-mark-as-seen preference retrieved successfully';
         data: {
-            enabled?: boolean;
+            enabled: boolean;
         };
     };
 };
@@ -708,7 +718,7 @@ export type GetAccountPreferencesAutoMarkSeenResponses = {
 export type GetAccountPreferencesAutoMarkSeenResponse = GetAccountPreferencesAutoMarkSeenResponses[keyof GetAccountPreferencesAutoMarkSeenResponses];
 
 export type PutAccountPreferencesAutoMarkSeenData = {
-    body: {
+    body?: {
         enabled?: boolean;
     };
     path?: never;
@@ -759,7 +769,7 @@ export type GetAccountPreferencesFolderNestingResponses = {
         code: 200;
         message: 'Folder-nesting preference retrieved successfully';
         data: {
-            nestUnderInbox?: boolean;
+            nestUnderInbox: boolean;
         };
     };
 };
@@ -767,7 +777,7 @@ export type GetAccountPreferencesFolderNestingResponses = {
 export type GetAccountPreferencesFolderNestingResponse = GetAccountPreferencesFolderNestingResponses[keyof GetAccountPreferencesFolderNestingResponses];
 
 export type PutAccountPreferencesFolderNestingData = {
-    body: {
+    body?: {
         nestUnderInbox?: boolean;
     };
     path?: never;
@@ -818,7 +828,7 @@ export type GetAccountPreferencesFolderDndResponses = {
         code: 200;
         message: 'Folder drag-and-drop preference retrieved successfully';
         data: {
-            enabled?: boolean;
+            enabled: boolean;
         };
     };
 };
@@ -826,7 +836,7 @@ export type GetAccountPreferencesFolderDndResponses = {
 export type GetAccountPreferencesFolderDndResponse = GetAccountPreferencesFolderDndResponses[keyof GetAccountPreferencesFolderDndResponses];
 
 export type PutAccountPreferencesFolderDndData = {
-    body: {
+    body?: {
         enabled?: boolean;
     };
     path?: never;
@@ -877,7 +887,7 @@ export type GetAccountPreferencesSplitViewHoverActionsResponses = {
         code: 200;
         message: 'Split-view hover actions preference retrieved successfully';
         data: {
-            enabled?: boolean;
+            enabled: boolean;
         };
     };
 };
@@ -885,7 +895,7 @@ export type GetAccountPreferencesSplitViewHoverActionsResponses = {
 export type GetAccountPreferencesSplitViewHoverActionsResponse = GetAccountPreferencesSplitViewHoverActionsResponses[keyof GetAccountPreferencesSplitViewHoverActionsResponses];
 
 export type PutAccountPreferencesSplitViewHoverActionsData = {
-    body: {
+    body?: {
         enabled?: boolean;
     };
     path?: never;
@@ -936,7 +946,7 @@ export type GetAccountPreferencesEmptyFolderButtonResponses = {
         code: 200;
         message: 'Empty-folder button preference retrieved successfully';
         data: {
-            folders?: Array<'inbox' | 'drafts' | 'sent' | 'spam' | 'trash' | 'archive' | 'other'>;
+            folders: Array<'inbox' | 'drafts' | 'sent' | 'spam' | 'trash' | 'archive' | 'other'>;
         };
     };
 };
@@ -944,7 +954,7 @@ export type GetAccountPreferencesEmptyFolderButtonResponses = {
 export type GetAccountPreferencesEmptyFolderButtonResponse = GetAccountPreferencesEmptyFolderButtonResponses[keyof GetAccountPreferencesEmptyFolderButtonResponses];
 
 export type PutAccountPreferencesEmptyFolderButtonData = {
-    body: {
+    body?: {
         folders?: Array<'inbox' | 'drafts' | 'sent' | 'spam' | 'trash' | 'archive' | 'other'>;
     };
     path?: never;
@@ -979,6 +989,65 @@ export type PutAccountPreferencesEmptyFolderButtonResponses = {
 
 export type PutAccountPreferencesEmptyFolderButtonResponse = PutAccountPreferencesEmptyFolderButtonResponses[keyof PutAccountPreferencesEmptyFolderButtonResponses];
 
+export type GetAccountPreferencesSearchScopeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/account/preferences/search-scope';
+};
+
+export type GetAccountPreferencesSearchScopeResponses = {
+    /**
+     * Search scope preference retrieved successfully
+     */
+    200: {
+        success: true;
+        code: 200;
+        message: 'Search scope preference retrieved successfully';
+        data: {
+            defaultToCurrentFolder: boolean;
+        };
+    };
+};
+
+export type GetAccountPreferencesSearchScopeResponse = GetAccountPreferencesSearchScopeResponses[keyof GetAccountPreferencesSearchScopeResponses];
+
+export type PutAccountPreferencesSearchScopeData = {
+    body?: {
+        defaultToCurrentFolder?: boolean;
+    };
+    path?: never;
+    query?: never;
+    url: '/account/preferences/search-scope';
+};
+
+export type PutAccountPreferencesSearchScopeErrors = {
+    /**
+     * Bad Request: Syntax or validation error in request
+     */
+    400: {
+        success: false;
+        code: 400;
+        message: 'Bad Request: Syntax or validation error in request';
+    };
+};
+
+export type PutAccountPreferencesSearchScopeError = PutAccountPreferencesSearchScopeErrors[keyof PutAccountPreferencesSearchScopeErrors];
+
+export type PutAccountPreferencesSearchScopeResponses = {
+    /**
+     * Search scope preference updated successfully
+     */
+    200: {
+        success: true;
+        code: 200;
+        message: 'Search scope preference updated successfully';
+        data: null;
+    };
+};
+
+export type PutAccountPreferencesSearchScopeResponse = PutAccountPreferencesSearchScopeResponses[keyof PutAccountPreferencesSearchScopeResponses];
+
 export type GetAccountPreferencesOnboardingData = {
     body?: never;
     path?: never;
@@ -995,7 +1064,7 @@ export type GetAccountPreferencesOnboardingResponses = {
         code: 200;
         message: 'Onboarding state retrieved successfully';
         data: {
-            completed?: boolean;
+            completed: boolean;
         };
     };
 };
@@ -1003,7 +1072,7 @@ export type GetAccountPreferencesOnboardingResponses = {
 export type GetAccountPreferencesOnboardingResponse = GetAccountPreferencesOnboardingResponses[keyof GetAccountPreferencesOnboardingResponses];
 
 export type PutAccountPreferencesOnboardingData = {
-    body: {
+    body?: {
         completed?: boolean;
     };
     path?: never;
@@ -1046,6 +1115,19 @@ export type GetMailAccountsData = {
     };
     url: '/mail-accounts';
 };
+
+export type GetMailAccountsErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+};
+
+export type GetMailAccountsError = GetMailAccountsErrors[keyof GetMailAccountsErrors];
 
 export type GetMailAccountsResponses = {
     /**
@@ -1193,6 +1275,14 @@ export type DeleteMailAccountsByMailAccountIdData = {
 
 export type DeleteMailAccountsByMailAccountIdErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * Mail account with the specified ID not found
      */
     404: {
@@ -1230,6 +1320,14 @@ export type GetMailAccountsByMailAccountIdData = {
 };
 
 export type GetMailAccountsByMailAccountIdErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
     /**
      * Mail Account with the specified ID not found
      */
@@ -1318,7 +1416,7 @@ export type GetMailAccountsByMailAccountIdResponses = {
 export type GetMailAccountsByMailAccountIdResponse = GetMailAccountsByMailAccountIdResponses[keyof GetMailAccountsByMailAccountIdResponses];
 
 export type PutMailAccountsByMailAccountIdData = {
-    body: {
+    body?: {
         display_name?: string;
         is_default?: boolean;
     };
@@ -1433,6 +1531,19 @@ export type GetMailAccountsByMailAccountIdMailboxesData = {
     query?: never;
     url: '/mail-accounts/{mailAccountID}/mailboxes';
 };
+
+export type GetMailAccountsByMailAccountIdMailboxesErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+};
+
+export type GetMailAccountsByMailAccountIdMailboxesError = GetMailAccountsByMailAccountIdMailboxesErrors[keyof GetMailAccountsByMailAccountIdMailboxesErrors];
 
 export type GetMailAccountsByMailAccountIdMailboxesResponses = {
     /**
@@ -1571,6 +1682,14 @@ export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathData = {
 
 export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * Mailbox with specified path not found
      */
     404: {
@@ -1683,6 +1802,14 @@ export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathStatusData = {
 
 export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathStatusErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * Mailbox with specified path not found
      */
     404: {
@@ -1744,6 +1871,14 @@ export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathMailsData = {
 };
 
 export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathMailsErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
     /**
      * Mailbox with specified path not found
      */
@@ -1942,6 +2077,14 @@ export type DeleteMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUi
 
 export type DeleteMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * Mail with specified UID not found
      */
     404: {
@@ -1984,6 +2127,14 @@ export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidDa
 };
 
 export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
     /**
      * Mail with specified UID not found
      */
@@ -2170,7 +2321,7 @@ export type PutMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidRe
 export type PutMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidResponse = PutMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidResponses[keyof PutMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidResponses];
 
 export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidSendData = {
-    body: {
+    body?: {
         /**
          * Whether to move the original mail to Sent folder after sending
          */
@@ -2257,6 +2408,14 @@ export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidM
 
 export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidMoveErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * Mail with specified UID not found
      */
     404: {
@@ -2288,7 +2447,7 @@ export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidM
 export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidMoveResponse = PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidMoveResponses[keyof PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidMoveResponses];
 
 export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidFlagsData = {
-    body: {
+    body?: {
         seen?: boolean;
         answered?: boolean;
         flagged?: boolean;
@@ -2371,6 +2530,14 @@ export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidAt
 
 export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidAttachmentsErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * Mail with specified UID not found
      */
     404: {
@@ -2424,6 +2591,14 @@ export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidAt
 };
 
 export type GetMailAccountsByMailAccountIdMailboxesByMailboxPathMailsByMailUidAttachmentsByAttachmentIdErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
     /**
      * Attachment with specified ID not found
      */
@@ -2631,7 +2806,7 @@ export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailBulkActions
 export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailBulkActionsDeleteResponse = PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailBulkActionsDeleteResponses[keyof PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailBulkActionsDeleteResponses];
 
 export type PostMailAccountsByMailAccountIdMailboxesByMailboxPathMailBulkActionsDeleteAllData = {
-    body: {
+    body?: {
         /**
          * If true, permanently delete every mail. Otherwise, move them to Trash. Mails in the Trash folder itself are always deleted permanently.
          */
@@ -2762,6 +2937,19 @@ export type GetMailAccountsByMailAccountIdIdentitiesData = {
     query?: never;
     url: '/mail-accounts/{mailAccountID}/identities';
 };
+
+export type GetMailAccountsByMailAccountIdIdentitiesErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+};
+
+export type GetMailAccountsByMailAccountIdIdentitiesError = GetMailAccountsByMailAccountIdIdentitiesErrors[keyof GetMailAccountsByMailAccountIdIdentitiesErrors];
 
 export type GetMailAccountsByMailAccountIdIdentitiesResponses = {
     /**
@@ -2895,6 +3083,14 @@ export type GetMailAccountsByMailAccountIdIdentitiesByMailIdentityIdData = {
 
 export type GetMailAccountsByMailAccountIdIdentitiesByMailIdentityIdErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * Mail identity with the specified ID does not exist
      */
     404: {
@@ -2929,7 +3125,7 @@ export type GetMailAccountsByMailAccountIdIdentitiesByMailIdentityIdResponses = 
 export type GetMailAccountsByMailAccountIdIdentitiesByMailIdentityIdResponse = GetMailAccountsByMailAccountIdIdentitiesByMailIdentityIdResponses[keyof GetMailAccountsByMailAccountIdIdentitiesByMailIdentityIdResponses];
 
 export type PutMailAccountsByMailAccountIdIdentitiesByMailIdentityIdData = {
-    body: {
+    body?: {
         display_name?: string;
         email_address?: string;
         description?: string | null;
@@ -3002,6 +3198,10 @@ export type GetMailAccountsByMailAccountIdSearchData = {
          */
         offset?: number;
         /**
+         * Comma-separated list of mailbox paths to search (searches all if not specified). When given, exactly these mailboxes are searched, even Trash, Spam or Drafts, regardless of the other folder options.
+         */
+        mailboxes?: string;
+        /**
          * Include Trash/Deleted items folder in search
          */
         includeTrash?: boolean;
@@ -3012,6 +3212,19 @@ export type GetMailAccountsByMailAccountIdSearchData = {
     };
     url: '/mail-accounts/{mailAccountID}/search';
 };
+
+export type GetMailAccountsByMailAccountIdSearchErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+};
+
+export type GetMailAccountsByMailAccountIdSearchError = GetMailAccountsByMailAccountIdSearchErrors[keyof GetMailAccountsByMailAccountIdSearchErrors];
 
 export type GetMailAccountsByMailAccountIdSearchResponses = {
     /**
@@ -3107,7 +3320,7 @@ export type GetMailAccountsByMailAccountIdSearchResponses = {
 export type GetMailAccountsByMailAccountIdSearchResponse = GetMailAccountsByMailAccountIdSearchResponses[keyof GetMailAccountsByMailAccountIdSearchResponses];
 
 export type PostMailAccountsByMailAccountIdSearchData = {
-    body: {
+    body?: {
         /**
          * Full-text search across subject, from, to, and body
          */
@@ -3174,7 +3387,7 @@ export type PostMailAccountsByMailAccountIdSearchData = {
          */
         offset?: number;
         /**
-         * Comma-separated list of mailbox paths to search (searches all if not specified)
+         * Comma-separated list of mailbox paths to search (searches all if not specified). When given, exactly these mailboxes are searched, even Trash, Spam or Drafts, regardless of the other folder options.
          */
         mailboxes?: string;
         /**
@@ -3304,7 +3517,7 @@ export type PostMailAccountsByMailAccountIdSearchResponses = {
 export type PostMailAccountsByMailAccountIdSearchResponse = PostMailAccountsByMailAccountIdSearchResponses[keyof PostMailAccountsByMailAccountIdSearchResponses];
 
 export type PostMailAccountsByMailAccountIdSearchCountData = {
-    body: {
+    body?: {
         /**
          * Full-text search across subject, from, to, and body
          */
@@ -3363,7 +3576,7 @@ export type PostMailAccountsByMailAccountIdSearchCountData = {
          */
         order?: 'newest' | 'oldest';
         /**
-         * Comma-separated list of mailbox paths to search (searches all if not specified)
+         * Comma-separated list of mailbox paths to search (searches all if not specified). When given, exactly these mailboxes are searched, even Trash, Spam or Drafts, regardless of the other folder options.
          */
         mailboxes?: string;
         /**
@@ -3448,6 +3661,19 @@ export type GetMailAccountsByMailAccountIdSpecialUseData = {
     url: '/mail-accounts/{mailAccountID}/special-use';
 };
 
+export type GetMailAccountsByMailAccountIdSpecialUseErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+};
+
+export type GetMailAccountsByMailAccountIdSpecialUseError = GetMailAccountsByMailAccountIdSpecialUseErrors[keyof GetMailAccountsByMailAccountIdSpecialUseErrors];
+
 export type GetMailAccountsByMailAccountIdSpecialUseResponses = {
     /**
      * Special-use mapping retrieved successfully
@@ -3488,7 +3714,7 @@ export type GetMailAccountsByMailAccountIdSpecialUseResponses = {
 export type GetMailAccountsByMailAccountIdSpecialUseResponse = GetMailAccountsByMailAccountIdSpecialUseResponses[keyof GetMailAccountsByMailAccountIdSpecialUseResponses];
 
 export type PutMailAccountsByMailAccountIdSpecialUseData = {
-    body: {
+    body?: {
         drafts?: string | null;
         sent?: string | null;
         spam?: string | null;
@@ -3562,6 +3788,19 @@ export type GetMailAccountsByMailAccountIdOnboardingData = {
     query?: never;
     url: '/mail-accounts/{mailAccountID}/onboarding';
 };
+
+export type GetMailAccountsByMailAccountIdOnboardingErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+};
+
+export type GetMailAccountsByMailAccountIdOnboardingError = GetMailAccountsByMailAccountIdOnboardingErrors[keyof GetMailAccountsByMailAccountIdOnboardingErrors];
 
 export type GetMailAccountsByMailAccountIdOnboardingResponses = {
     /**
@@ -3713,6 +3952,19 @@ export type GetAdminUsersData = {
     url: '/admin/users';
 };
 
+export type GetAdminUsersErrors = {
+    /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+};
+
+export type GetAdminUsersError = GetAdminUsersErrors[keyof GetAdminUsersErrors];
+
 export type GetAdminUsersResponses = {
     /**
      * Users retrieved successfully
@@ -3803,6 +4055,14 @@ export type DeleteAdminUsersByUserIdData = {
 
 export type DeleteAdminUsersByUserIdErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * User not found
      */
     404: {
@@ -3847,6 +4107,14 @@ export type GetAdminUsersByUserIdData = {
 
 export type GetAdminUsersByUserIdErrors = {
     /**
+     * Validation Error
+     */
+    400: {
+        success: false;
+        error: Array<unknown>;
+        data: unknown;
+    };
+    /**
      * User not found
      */
     404: {
@@ -3880,7 +4148,7 @@ export type GetAdminUsersByUserIdResponses = {
 export type GetAdminUsersByUserIdResponse = GetAdminUsersByUserIdResponses[keyof GetAdminUsersByUserIdResponses];
 
 export type PutAdminUsersByUserIdData = {
-    body: {
+    body?: {
         username?: string;
         display_name?: string;
         email?: string;
