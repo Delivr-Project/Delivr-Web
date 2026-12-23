@@ -33,6 +33,7 @@ const prefs = reactive({
     autoMarkSeen: preferencesStore.autoMarkSeen.value,
     nestUnderInbox: preferencesStore.nestUnderInbox.value,
     folderDragDrop: preferencesStore.folderDragDrop.value,
+    searchCurrentFolder: preferencesStore.searchCurrentFolder.value,
 });
 
 const finishing = ref(false);
@@ -118,6 +119,17 @@ async function complete(savePrefs: boolean) {
                     :ui="{ root: 'w-full sm:w-auto', container: 'w-full sm:w-auto' }"
                 >
                     <UCheckbox v-model="prefs.folderDragDrop" />
+                </UFormField>
+
+                <USeparator />
+
+                <UFormField
+                    label="Search the current folder by default"
+                    description="Start the search in the folder you have open. Remove the in: filter to search all folders. When off, every search starts in all folders."
+                    class="flex max-sm:flex-col justify-between items-start gap-4"
+                    :ui="{ root: 'w-full sm:w-auto', container: 'w-full sm:w-auto' }"
+                >
+                    <UCheckbox v-model="prefs.searchCurrentFolder" />
                 </UFormField>
             </div>
         </div>

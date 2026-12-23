@@ -20,6 +20,7 @@ const SERVER_PREFERENCES = {
     'folder-nesting': { nestUnderInbox: true },
     'folder-dnd': { enabled: false },
     'empty-folder-button': { folders: ['spam', 'trash'] },
+    'search-scope': { defaultToCurrentFolder: false },
     onboarding: { completed: true },
 };
 
@@ -67,6 +68,7 @@ describe('usePreferencesStore', () => {
         expect(store.autoMarkSeen.value).toBe(false);
         expect(store.onboardingCompleted.value).toBe(true);
         expect(store.emptyFolderButtonFolders.value).toEqual(['spam', 'trash']);
+        expect(store.searchCurrentFolder.value).toBe(false);
         expect(store.resolveRemoteContent('A@x.com')).toBe('allow');
         expect(store.resolveRemoteContent('b@y.com')).toBe('block');
     });
@@ -94,6 +96,23 @@ describe('usePreferencesStore', () => {
         await store.use();
 
         expect(store.emptyFolderButtonFolders.value).toEqual(['spam', 'trash']);
+    });
+
+    test('saves the search folder through its own route', async () => {
+        const store = usePreferencesStore();
+        await store.update({ searchCurrentFolder: true });
+
+        expect(puts()).toEqual([{ method: 'putAccountPreferencesSearchScope', body: { defaultToCurrentFolder: true } }]);
+        expect(store.searchCurrentFolder.value).toBe(true);
+    });
+
+    test('searches the current folder when the API has no search scope preference', async () => {
+        const { 'search-scope': _, ...older } = SERVER_PREFERENCES;
+        getResponse = { success: true, data: older };
+        const store = usePreferencesStore();
+        await store.use();
+
+        expect(store.searchCurrentFolder.value).toBe(true);
     });
 
     test('ignores keys that are set to undefined', async () => {
