@@ -431,7 +431,7 @@ const displaySidebars = computed(() => {
 <template>
     <UDashboardGroup class="main-bg-color">
 
-        <MailSearch v-model:open="isMailSearchOpen" />
+        <MailSearch v-model:open="isMailSearchOpen" :folder-path="activeMailboxPath" />
 
 
         <UDashboardSidebar

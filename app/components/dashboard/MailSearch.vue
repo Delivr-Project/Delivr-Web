@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { PostMailAccountsByMailAccountIdSearchResponse } from '~/api-client/types.gen';
 import { useSelectedMailAccountStore } from '~/composables/stores/useSelectedMailAccountStore';
+import { usePreferencesStore } from '~/composables/stores/usePreferencesStore';
 import { MailboxDisplayUtils } from '~/utils/mailboxDisplay';
+import { MailSearchFolders } from '~/utils/mail/mailSearchFolders';
 import Gravatar from '~/components/Gravatar.vue';
 import { useDebounceFn } from '@vueuse/core';
 import { useRecentMailSearches } from '~/composables/useRecentSearches';
@@ -31,10 +33,21 @@ type ParsedFilters = {
 
 // ── Props & State ──
 
+const props = defineProps<{
+    /** Path of the folder that is open, if any. */
+    folderPath?: string;
+}>();
+
 const isOpen = defineModel<boolean>('open', { default: false });
 
 const currentMailAccountStore = useSelectedMailAccountStore();
 const currentMailAccount = await currentMailAccountStore.use();
+
+// Preference: start the search in the folder that is open.
+const searchCurrentFolder = usePreferencesStore().searchCurrentFolder;
+
+/** The account's folders, for the `in:` filter. */
+const folders = computed(() => new MailSearchFolders(currentMailAccount.value?.mailboxes ?? []));
 
 // ── Search State ──
 
@@ -81,6 +94,8 @@ const OPERATORS: OperatorDef[] = [
         icon: 'i-lucide-tag',
         values: ['unread', 'read', 'flagged', 'starred', 'draft', 'replied', 'unreplied'],
     },
+    // Its values are the account's folders, see `folderSuggestions`.
+    { key: 'in', description: 'Folder to search', icon: 'i-lucide-folder' },
     { key: 'after', description: 'On or after a date (e.g. 2025-01-31 or 31.01.2025)', icon: 'i-lucide-calendar' },
     { key: 'before', description: 'Before a date (e.g. 2025-01-31 or 31.01.2025)', icon: 'i-lucide-calendar-x' },
 ];
@@ -109,12 +124,23 @@ const suppressSuggestions = ref(false);
 // even while the current token is still empty.
 const manualOpen = ref(false);
 const activeSuggestionIndex = ref(0);
+const suggestionList = ref<HTMLElement | null>(null);
 
-/** The whitespace-delimited token the caret currently sits in. */
+/**
+ * The token the caret currently sits in. Whitespace ends it, except inside a
+ * filter's quoted value (`in:"Team Notes"`) and in a folder's name that is
+ * still being typed (`in:team no`).
+ */
 const currentToken = computed(() => {
     const text = searchQuery.value;
     const pos = Math.min(caretPos.value, text.length);
-    let start = pos;
+    for (const quoted of text.matchAll(/\b\w+:(?:"[^":]*"|'[^':]*')/g)) {
+        const end = quoted.index + quoted[0].length;
+        if (quoted.index <= pos && pos <= end) {
+            return { start: quoted.index, end, token: text.slice(quoted.index, pos) };
+        }
+    }
+    let start = pos - folders.value.unfinishedFilter(text.slice(0, pos)).length;
     while (start > 0 && !/\s/.test(text[start - 1]!)) start--;
     let end = pos;
     while (end < text.length && !/\s/.test(text[end]!)) end++;
@@ -131,6 +157,7 @@ const suggestions = computed<Suggestion[]>(() => {
         const opKey = token.slice(0, colon).toLowerCase();
         const valuePrefix = token.slice(colon + 1).toLowerCase();
         const def = OPERATORS.find(o => o.key === opKey);
+        if (def?.key === 'in') return folderSuggestions(valuePrefix.replace(/^["']|["']$/g, ''));
         if (!def?.values) return [];
         return def.values
             .filter(v => v.startsWith(valuePrefix))
@@ -156,6 +183,24 @@ const suggestions = computed<Suggestion[]>(() => {
         }));
 });
 
+/** Enough to pick from; typing on narrows them down. */
+const MAX_FOLDER_SUGGESTIONS = 50;
+
+function folderSuggestions(typed: string): Suggestion[] {
+    return folders.value.suggest(typed).slice(0, MAX_FOLDER_SUGGESTIONS).map((folder) => {
+        const name = folders.value.nameOf(folder);
+        const filter = MailSearchFolders.format(name);
+        return {
+            insert: filter,
+            addSpace: true,
+            title: filter,
+            // The real folder, where that isn't clear from the name (`in:Spam` for "Junk").
+            hint: name.toLowerCase() === folder.path.toLowerCase() ? '' : folder.path,
+            icon: MailboxDisplayUtils.specialUseIcon(folder.specialUse),
+        };
+    });
+}
+
 const showSuggestions = computed(() =>
     isInputFocused.value
     && !suppressSuggestions.value
@@ -169,6 +214,12 @@ const showSuggestions = computed(() =>
 watch(() => suggestions.value.map(s => s.insert).join('|'), () => {
     activeSuggestionIndex.value = 0;
 });
+
+// The list of folders can be longer than the dropdown. (Its items react to
+// `mousemove`, as scrolling them under a resting mouse fires `mouseenter`.)
+watch(activeSuggestionIndex, (index) => {
+    suggestionList.value?.children[index]?.scrollIntoView({ block: 'nearest' });
+}, { flush: 'post' });
 
 function syncCaret(e: Event) {
     const target = e.target as HTMLInputElement | null;
@@ -204,6 +255,8 @@ function isValidFilterToken(token: string): boolean {
         case 'is':
             return ['unread', 'read', 'flagged', 'starred', 'draft', 'replied', 'unreplied']
                 .includes(value.toLowerCase());
+        case 'in':
+            return folders.value.resolve(value).length > 0;
         case 'after':
         case 'before':
             return parseSearchDate(value) !== null;
@@ -222,7 +275,7 @@ const querySegments = computed(() => {
     const segments: { text: string; highlight: boolean }[] = [];
     if (!q) return segments;
 
-    const re = /(\s+)|((?:from|to|subject|body|has|is|after|before):(?:"[^"]*"|'[^']*'|\S*))|(\S+)/gi;
+    const re = /(\s+)|((?:from|to|subject|body|has|is|in|after|before):(?:"[^"]*"|'[^']*'|\S*))|(\S+)/gi;
     let match: RegExpExecArray | null;
     while ((match = re.exec(q)) !== null) {
         if (match[1] !== undefined) {
@@ -343,7 +396,7 @@ const suggestedSearches: SuggestedSearch[] = [
 ];
 
 function applySuggested(s: SuggestedSearch) {
-    searchQuery.value = s.query();
+    searchQuery.value = buildQuery({}, s.query(), parsed.value.folderNames);
     performSearch();
 }
 
@@ -356,7 +409,7 @@ function daysAgo(days: number): Date {
 
 // ── Query parsing (unified inline operators) ──
 
-function parseQuickSearch(query: string): { filters: ParsedFilters; remainingText: string } {
+function parseQuickSearch(query: string): { filters: ParsedFilters; folderNames: string[]; remainingText: string } {
     const parsedFilters: ParsedFilters = {};
     let remaining = query;
 
@@ -383,6 +436,10 @@ function parseQuickSearch(query: string): { filters: ParsedFilters; remainingTex
         parsedFilters.body = bodyMatch[1] || bodyMatch[2] || bodyMatch[3];
         remaining = remaining.replace(bodyMatch[0], '').trim();
     }
+
+    // After the filters above, whose quoted values may contain an `in:` themselves.
+    const { names: folderNames, rest } = MailSearchFolders.extract(remaining);
+    remaining = rest;
 
     if (/\bhas:attachment\b/i.test(remaining)) {
         parsedFilters.hasAttachment = true;
@@ -433,12 +490,12 @@ function parseQuickSearch(query: string): { filters: ParsedFilters; remainingTex
         }
     }
 
-    return { filters: parsedFilters, remainingText: remaining.trim() };
+    return { filters: parsedFilters, folderNames, remainingText: remaining.trim() };
 }
 
 /** Serialize structured filters back into the canonical query string. */
-function buildQuery(f: ParsedFilters, text: string): string {
-    const parts: string[] = [];
+function buildQuery(f: ParsedFilters, text: string, folderNames: string[]): string {
+    const parts = folderNames.map(MailSearchFolders.format);
     if (f.from) parts.push(`from:${quoteIfNeeded(f.from)}`);
     if (f.to) parts.push(`to:${quoteIfNeeded(f.to)}`);
     if (f.subject) parts.push(`subject:${quoteIfNeeded(f.subject)}`);
@@ -452,7 +509,8 @@ function buildQuery(f: ParsedFilters, text: string): string {
     else if (f.answered === false) parts.push('is:unreplied');
     if (f.since) parts.push(`after:${fmtDate(f.since)}`);
     if (f.before) parts.push(`before:${fmtDate(f.before)}`);
-    if (text) parts.push(text);
+    // Without text, this leaves a space to type some after the last filter.
+    if (text || parts.length > 0) parts.push(text);
     return parts.join(' ');
 }
 
@@ -524,12 +582,34 @@ function parseSearchDate(input: string): Date | null {
 
 const parsed = computed(() => parseQuickSearch(searchQuery.value));
 
-const hasAnyQuery = computed(() => !!searchQuery.value.trim());
+/** What each `in:` filter means, with no mailboxes if there is no such folder. */
+const folderFilters = computed(() => parsed.value.folderNames.map(name => ({
+    name,
+    mailboxes: folders.value.resolve(name),
+})));
+
+/** The folders the search is limited to, none if it covers all of them. */
+const searchedFolders = computed(() => [...new Set(folderFilters.value.flatMap(f => f.mailboxes))]);
+
+const searchedFolderNames = computed(() =>
+    searchedFolders.value.map(mb => folders.value.nameOf(mb)).join(', ')
+);
+
+/** The first `in:` value that is no folder. It stops the search, instead of widening it to all folders. */
+const unknownFolder = computed(() => folderFilters.value.find(f => f.mailboxes.length === 0)?.name);
+
+/** Whether there is anything to search for: `in:` on its own only says where. */
+const canSearch = computed(() =>
+    !!currentMailAccount.value
+    && (Object.keys(parsed.value.filters).length > 0 || !!parsed.value.remainingText)
+    && unknownFolder.value === undefined
+);
 
 const activeFilterChips = computed(() => {
     const { filters: f, remainingText } = parsed.value;
-    const chips: { key: keyof ParsedFilters | 'text'; label: string; icon?: string }[] = [];
+    const chips: { key: keyof ParsedFilters | 'text' | 'folders'; label: string; icon?: string }[] = [];
 
+    if (searchedFolderNames.value) chips.push({ key: 'folders', label: `In: ${searchedFolderNames.value}`, icon: 'i-lucide-folder' });
     if (remainingText) chips.push({ key: 'text', label: `"${remainingText}"`, icon: 'i-lucide-search' });
     if (f.from) chips.push({ key: 'from', label: `From: ${f.from}`, icon: 'i-lucide-user' });
     if (f.to) chips.push({ key: 'to', label: `To: ${f.to}`, icon: 'i-lucide-users' });
@@ -554,16 +634,18 @@ const activeFilterChips = computed(() => {
     return chips;
 });
 
-function removeFilter(key: keyof ParsedFilters | 'text') {
-    const { filters: f, remainingText } = parseQuickSearch(searchQuery.value);
+function removeFilter(key: keyof ParsedFilters | 'text' | 'folders') {
+    const { filters: f, folderNames, remainingText } = parseQuickSearch(searchQuery.value);
     if (key === 'text') {
-        searchQuery.value = buildQuery(f, '');
+        searchQuery.value = buildQuery(f, '', folderNames);
+    } else if (key === 'folders') {
+        searchQuery.value = buildQuery(f, remainingText, []);
     } else {
         delete f[key];
-        searchQuery.value = buildQuery(f, remainingText);
+        searchQuery.value = buildQuery(f, remainingText, folderNames);
     }
 
-    if (hasAnyQuery.value) {
+    if (canSearch.value) {
         performSearch();
     } else {
         searchResults.value = [];
@@ -653,7 +735,7 @@ async function performSearch(append = false) {
     if (!currentMailAccount.value) return;
 
     const query = searchQuery.value.trim();
-    if (!query) {
+    if (!canSearch.value) {
         cancelInFlightSearch();
         searchResults.value = [];
         totalResults.value = 0;
@@ -679,6 +761,8 @@ async function performSearch(append = false) {
 
         const { filters: pf, remainingText } = parseQuickSearch(query);
         const hasStructured = Object.keys(pf).length > 0;
+        // Left out, the API searches all folders.
+        const mailboxes = searchedFolders.value.map(mb => mb.path).join(',') || undefined;
 
         if (hasStructured) {
             const body: Record<string, unknown> = {};
@@ -701,6 +785,7 @@ async function performSearch(append = false) {
                     mailAccountID: currentMailAccount.value!.id
                 },
                 query: {
+                    mailboxes,
                     limit: PAGE_SIZE,
                     offset,
                     order: sortOrder.value,
@@ -721,7 +806,8 @@ async function performSearch(append = false) {
                     mailAccountID: currentMailAccount.value!.id
                 },
                 query: {
-                    q: query,
+                    q: remainingText,
+                    mailboxes,
                     limit: PAGE_SIZE,
                     offset,
                     order: sortOrder.value,
@@ -786,7 +872,9 @@ const debouncedSearch = useDebounceFn(() => {
 }, 400);
 
 watch(searchQuery, () => {
-    if (searchQuery.value.trim()) {
+    if (canSearch.value) {
+        // Loading from here on, or "No emails found" would show until the search starts.
+        isSearching.value = true;
         debouncedSearch();
     } else {
         cancelInFlightSearch();
@@ -796,8 +884,11 @@ watch(searchQuery, () => {
 });
 
 watch(sortOrder, () => {
-    if (hasAnyQuery.value) performSearch();
+    if (canSearch.value) performSearch();
 });
+
+// Another account has other folders and mails.
+watch(() => currentMailAccount.value?.id, clearSearch);
 
 // ── Keyboard navigation within results ──
 
@@ -847,11 +938,46 @@ defineShortcuts({
 
 // ── Reset on open ──
 
+// The `in:` filter the search last opened with. As long as the user leaves it
+// alone it follows the open folder; once changed or removed, it stays that way
+// until the query is empty again.
+let initialFolders: string[] = [];
+
+function startInCurrentFolder() {
+    const { filters, folderNames, remainingText } = parsed.value;
+    if (searchQuery.value.trim() && folderNames.join() !== initialFolders.join()) return;
+
+    const folder = searchCurrentFolder.value
+        ? folders.value.mailboxes.find(mb => mb.path === props.folderPath)
+        : undefined;
+    initialFolders = folder ? [folders.value.nameOf(folder)] : [];
+    if (folderNames.join() !== initialFolders.join()) {
+        searchQuery.value = buildQuery(filters, remainingText, initialFolders);
+    }
+}
+
+/**
+ * Select what follows the folder filter, so typing starts a new search in the
+ * same folder. The modal would select the whole query, and the first key typed
+ * would delete the filter with it.
+ */
+function focusSearchInput(e: Event) {
+    const el = searchInputRef.value;
+    if (!el) return;
+    e.preventDefault();
+
+    const folderFilter = buildQuery({}, '', parsed.value.folderNames);
+    const start = el.value.startsWith(folderFilter) ? folderFilter.length : 0;
+    el.focus();
+    el.setSelectionRange(start, el.value.length);
+    caretPos.value = start;
+}
+
 watch(isOpen, (open) => {
     if (open) {
         currentPage.value = 1;
         activeResultIndex.value = -1;
-        nextTick(() => searchInputRef.value?.focus());
+        startInCurrentFolder();
     }
 });
 </script>
@@ -859,6 +985,7 @@ watch(isOpen, (open) => {
 <template>
     <UModal
         v-model:open="isOpen"
+        :content="{ onOpenAutoFocus: focusSearchInput }"
         :ui="{
             content: 'sm:max-w-4xl sm:max-h-[88vh] main-bg-color',
         }"
@@ -894,7 +1021,7 @@ watch(isOpen, (open) => {
                                 ref="searchInputRef"
                                 :value="searchQuery"
                                 type="text"
-                                placeholder="Search your emails — try from:, to:, is:unread…"
+                                placeholder="Search your emails — try from:, in:, is:unread…"
                                 class="relative w-full border-0 p-0 py-1.5 bg-transparent outline-none text-base leading-normal text-transparent placeholder:text-dimmed"
                                 style="caret-color: var(--ui-text-highlighted);"
                                 autofocus
@@ -931,14 +1058,14 @@ watch(isOpen, (open) => {
                             v-if="showSuggestions"
                             class="absolute left-0 right-0 top-full mt-2 z-50 rounded-lg border border-default bg-default shadow-lg overflow-hidden"
                         >
-                            <ul class="max-h-64 overflow-y-auto py-1">
+                            <ul ref="suggestionList" class="max-h-64 overflow-y-auto py-1">
                                 <li v-for="(s, i) in suggestions" :key="s.insert">
                                     <button
                                         type="button"
                                         class="w-full flex items-center gap-2.5 px-3 py-1.5 text-left transition-colors"
                                         :class="i === activeSuggestionIndex ? 'bg-elevated' : 'hover:bg-elevated/60'"
                                         @mousedown.prevent="applySuggestion(s)"
-                                        @mouseenter="activeSuggestionIndex = i"
+                                        @mousemove="activeSuggestionIndex = i"
                                     >
                                         <UIcon :name="s.icon" class="size-4 text-muted shrink-0" />
                                         <span class="font-mono text-sm text-default">{{ s.title }}</span>
@@ -1019,9 +1146,30 @@ watch(isOpen, (open) => {
                         </div>
                     </div>
 
+                    <!-- `in:` names no folder (while one is being typed, the dropdown offers some) -->
+                    <div
+                        v-else-if="searchResults.length === 0 && unknownFolder && !showSuggestions"
+                        class="flex flex-col items-center justify-center py-16 px-4"
+                    >
+                        <UIcon name="i-lucide-folder-x" class="size-12 mb-4 text-dimmed" />
+                        <p class="text-muted text-sm mb-2">Can't search in “{{ unknownFolder }}”</p>
+                        <p class="text-xs text-dimmed text-center max-w-xs mb-4">
+                            There's no such folder. Names with spaces need quotes, and names with a comma can't be used.
+                        </p>
+                        <UButton
+                            color="neutral"
+                            variant="outline"
+                            size="sm"
+                            icon="i-lucide-folders"
+                            @click="removeFilter('folders')"
+                        >
+                            Search all folders
+                        </UButton>
+                    </div>
+
                     <!-- Idle / empty state: suggestions + recent -->
                     <div
-                        v-else-if="searchResults.length === 0 && !hasAnyQuery"
+                        v-else-if="searchResults.length === 0 && !canSearch"
                         class="px-5 py-6 space-y-6"
                     >
                         <!-- Recent searches -->
@@ -1095,6 +1243,7 @@ watch(isOpen, (open) => {
                                 <span class="px-1.5 py-0.5 rounded bg-default text-dimmed">subject:"hello"</span>
                                 <span class="px-1.5 py-0.5 rounded bg-default text-dimmed">has:attachment</span>
                                 <span class="px-1.5 py-0.5 rounded bg-default text-dimmed">is:unread</span>
+                                <span class="px-1.5 py-0.5 rounded bg-default text-dimmed">in:Sent</span>
                                 <span class="px-1.5 py-0.5 rounded bg-default text-dimmed">after:2025-01-01</span>
                             </div>
                         </div>
@@ -1102,23 +1251,37 @@ watch(isOpen, (open) => {
 
                     <!-- No results -->
                     <div
-                        v-else-if="searchResults.length === 0 && hasAnyQuery && !isSearching"
+                        v-else-if="searchResults.length === 0 && canSearch && !isSearching"
                         class="flex flex-col items-center justify-center py-16 px-4"
                     >
                         <UIcon name="i-lucide-inbox" class="size-12 mb-4 text-dimmed" />
-                        <p class="text-muted text-sm mb-2">No emails found</p>
+                        <p class="text-muted text-sm mb-2">
+                            No emails found{{ searchedFolderNames && ` in ${searchedFolderNames}` }}
+                        </p>
                         <p class="text-xs text-dimmed text-center max-w-xs mb-4">
                             Try adjusting your search terms or removing some filters
                         </p>
-                        <UButton
-                            color="neutral"
-                            variant="outline"
-                            size="sm"
-                            icon="i-lucide-x"
-                            @click="clearSearch"
-                        >
-                            Clear search
-                        </UButton>
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <UButton
+                                v-if="searchedFolderNames"
+                                color="neutral"
+                                variant="outline"
+                                size="sm"
+                                icon="i-lucide-folders"
+                                @click="removeFilter('folders')"
+                            >
+                                Search all folders
+                            </UButton>
+                            <UButton
+                                color="neutral"
+                                variant="outline"
+                                size="sm"
+                                icon="i-lucide-x"
+                                @click="clearSearch"
+                            >
+                                Clear search
+                            </UButton>
+                        </div>
                     </div>
 
                     <!-- Results list -->
@@ -1217,7 +1380,8 @@ watch(isOpen, (open) => {
                             <span v-if="currentMailAccount">· {{ currentMailAccount.display_name }}</span>
                         </span>
                         <span v-else-if="currentMailAccount" class="truncate">
-                            Searching all folders in {{ currentMailAccount.display_name }}
+                            <template v-if="unknownFolder === undefined">Searching {{ searchedFolderNames || 'all folders' }} in</template>
+                            {{ currentMailAccount.display_name }}
                         </span>
                         <span v-else class="truncate">Select a mail account to search</span>
                     </div>
