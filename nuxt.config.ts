@@ -16,6 +16,18 @@ export default defineNuxtConfig({
 		'~/assets/css/main.css',
 	],
 
+	icon: {
+		// Load icons only from this app's own endpoint (/api/_nuxt_icon), never from api.iconify.design.
+		fallbackToApi: false,
+		// Every page renders in the browser (routeRules below), so no icon comes with the HTML:
+		// bundle the icons the code names. Nuxt UI adds the ones its components use itself.
+		clientBundle: {
+			scan: {
+				globInclude: ['app/**/*.{vue,ts}'],
+			},
+		},
+	},
+
 	nitro: {
 		preset: 'bun',
 
